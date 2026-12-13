@@ -15,6 +15,10 @@ GLITCH_PROBABILITY = float(os.getenv("SIM_GLITCH_PROB", "0.003"))
 
 UNIT_BY_SENSOR_TYPE = {"water_level": "cm", "rainfall": "mm/h", "soil_m": "%"}
 
+def utc_timestamp():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 class Station:
     def __init__(self, station_id, start_time):
         self.station_id = station_id
@@ -101,6 +105,19 @@ class Station:
         return value
 
 
+    def build_message(self, sensor_type):
+        topic = f"floodwatch/{self.station_id}/{sensor_type}"
+        payload = {
+            "ts": utc_timestamp(),
+            "station": self.station_id,
+            "type": sensor_type,
+            "value": self.read_sensor(sensor_type),
+            "unit": UNIT_BY_SENSOR_TYPE[sensor_type],
+            "source": "simulated",
+        }
+        return topic, json.dumps(payload)
+
+
 # TEST
 
 station = Station("test", 0.0)
@@ -112,4 +129,4 @@ for second in range(0, 1200):
         print(f"{second//60:2d} min  rain={station.rainfall_mm_per_hour:5.1f}  "
               f"level={station.water_level_cm:6.1f}  soil={station.soil_moisture_pct:5.1f}")
 
-        print([station.read_sensor("water_level") for _ in range(5)])
+        print(station.build_message("water_level"))
