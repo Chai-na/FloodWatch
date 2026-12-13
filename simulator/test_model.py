@@ -52,6 +52,8 @@ class Station:
         self.water_level_cm += elapsed_seconds * water_level_change_cm
         self.water_level_cm = max(0.0, self.water_level_cm)
 
+ # storm       
+
     def start_storm(self, now):
         duration_s = STORM_LENGTH_MIN * 60 * self.random_generator.uniform(0.7, 1.4)
         draw = self.random_generator.random()
@@ -78,6 +80,26 @@ class Station:
                 target_rain = peak_mm_per_hour * (1 - abs(2 * progress - 1))   # triangle: 0, peak, 0
         self.rainfall_mm_per_hour = target_rain
 
+# error simulations
+
+    def read_sensor(self, sensor_type):
+        noise = self.random_generator.gauss
+        if sensor_type == "water_level":
+            value = round(self.water_level_cm + noise(0, 0.4), 1)
+        elif sensor_type == "rainfall":
+            if self.rainfall_mm_per_hour > 0:
+                value = round(max(0.0, self.rainfall_mm_per_hour + noise(0, 0.3)), 1)
+            else:
+                value = 0.0
+        else:                                                        # soil_m
+            value = round(min(100.0, max(0.0, self.soil_moisture_pct + noise(0, 0.3))), 1)
+        return self.maybe_corrupt(value)
+
+    def maybe_corrupt(self, value):
+        if self.random_generator.random() < GLITCH_PROBABILITY:
+            return self.random_generator.choice([-999, 9999, "NaN"])   # simulated sensor fault
+        return value
+
 
 # TEST
 
@@ -89,3 +111,5 @@ for second in range(0, 1200):
     if second % 120 == 0:
         print(f"{second//60:2d} min  rain={station.rainfall_mm_per_hour:5.1f}  "
               f"level={station.water_level_cm:6.1f}  soil={station.soil_moisture_pct:5.1f}")
+
+        print([station.read_sensor("water_level") for _ in range(5)])
