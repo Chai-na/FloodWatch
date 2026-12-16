@@ -1,0 +1,5 @@
+#define WIFI_SSID "Pixel_7523"
+#define WIFI_PASS "chaichai"
+#define MQTT_HOST "172.20.10.2"
+#define MQTT_USER "floodwatch"
+#define MQTT_PASS "floodwatch2026"
