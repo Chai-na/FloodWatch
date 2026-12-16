@@ -65,7 +65,7 @@ void reconnect() {
   if (WiFi.status() != WL_CONNECTED || millis() - lastTry < 3000) return;
   lastTry = millis();
   
-  if (mqtt.connect("esp32-station1", "floodwatch/station1/weather/status", 1, true, "offline")) {
+  if (mqtt.connect("esp32-station1", MQTT_USER, MQTT_PASS, "floodwatch/station1/weather/status", 1, true, "offline")) { 
     mqtt.publish("floodwatch/station1/weather/status", "online", true);
     mqtt.subscribe("floodwatch/station1/cmd", 1);
   }
