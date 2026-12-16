@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodWatch</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:16px 24px; font-size:1.4rem; font-weight:600; }
+  main { display:grid; gap:16px; padding:0 24px 24px; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); }
+  .card { background:var(--card); border-radius:10px; padding:14px; border-left:8px solid #22c55e; }
+  .card.WATCH { border-color:#eab308; } .card.WARNING { border-color:#f97316; } .card.CRITICAL { border-color:#ef4444; }
+  .badge { float:right; font-size:.75rem; padding:2px 8px; border-radius:99px; background:#334155; }
+  .muted { color:var(--muted); font-size:.8rem; }
+  .val { font-size:1.1rem; margin:4px 0; }
+  .history { margin-top:12px; height:180px; }
+  .history-status { min-height:1.1em; margin-top:6px; }
+  h2 { margin:24px 24px 8px; font-size:1.1rem; }
+  ul { margin:0 24px; padding:0; list-style:none; } li { padding:4px 0; border-bottom:1px solid #334155; font-size:.9rem; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header>FloodWatch <span class="muted">live flood-risk monitoring (decision support, not a certified warning system)</span></header>
+<main id="grid"></main>
+<h2>Latest risk changes</h2>
+<ul id="alerts"></ul>
+<script>
+const grid = document.getElementById('grid'), alertsEl = document.getElementById('alerts'), cards = {};
+function render(s) {
+  let el = cards[s.id];
+  if (!el) {
+    el = cards[s.id] = document.createElement('div');
+    el.innerHTML = `<span class="badge"></span><b class="station-name"></b>
+      <div class="val"><span class="risk-label"></span> <span class="muted rule"></span></div>
+      <div class="water-level"></div>
+      <div class="rainfall"></div>
+      <div class="soil-moisture"></div>
+      <div class="muted updated"></div>
+      <div class="history"><canvas></canvas></div>
+      <div class="muted history-status">Loading history...</div>`;
+    grid.appendChild(el);
+    const canvas = el.querySelector('canvas');
+    el.historyStatus = el.querySelector('.history-status');
+    el.historyTimer = null;
+    if (window.Chart) {
+      el.chart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label: 'Water level (cm)',
+            data: [],
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, .15)',
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 6 } },
+            y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+          },
+          plugins: {
+            legend: { labels: { color: '#e2e8f0' } }
+          }
+        }
+      });
+    }
+    loadHistory(s.id);
+  }
+  el.className = 'card ' + s.risk;
+  el.querySelector('.badge').textContent = s.source;
+  el.querySelector('.station-name').textContent = s.id;
+  el.querySelector('.risk-label').textContent = s.risk;
+  el.querySelector('.rule').textContent = s.rule || '';
+  el.querySelector('.water-level').textContent = `Water level: ${s.water_level ?? '–'} cm`;
+  el.querySelector('.rainfall').textContent = `Rainfall: ${s.rainfall ?? '–'} mm/h`;
+  el.querySelector('.soil-moisture').textContent = `Soil moisture: ${s.soil_m ?? '–'} %`;
+  el.querySelector('.updated').textContent = s.updated || '';
+  if (el.historyTimer) clearTimeout(el.historyTimer);
+  el.historyTimer = setTimeout(() => loadHistory(s.id), 5000);
+}
+async function loadHistory(id) {
+  const el = cards[id];
+  if (!el) return;
+  try {
+    const r = await fetch(`/api/stations/${encodeURIComponent(id)}/history?type=water_level&minutes=60`);
+    if (!r.ok) throw new Error(`History request failed (${r.status})`);
+    const rows = await r.json();
+    if (!el.chart) {
+      el.historyStatus.textContent = 'Chart.js is unavailable.';
+      return;
+    }
+    el.chart.data.labels = rows.map(row =>
+      new Date(row.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    );
+    el.chart.data.datasets[0].data = rows.map(row => row.v);
+    el.chart.update();
+    el.historyStatus.textContent = rows.length
+      ? `Last 60 minutes (${rows.length} points)`
+      : 'No water-level history available.';
+  } catch (e) {
+    el.historyStatus.textContent = e.message;
+  }
+}
+function addAlert(a) {
+  const li = document.createElement('li');
+  li.textContent = `${a.ts}  ${a.station}: ${a.previous} → ${a.risk} (${a.rule})`;
+  alertsEl.prepend(li);
+}
+fetch('/api/stations').then(r => r.json()).then(l => l.sort((a,b)=>a.id.localeCompare(b.id)).forEach(render));
+fetch('/api/alerts').then(r => r.json()).then(l => l.reverse().forEach(addAlert));
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.kind === 'station') render(m.data); else if (m.kind === 'alert') addAlert(m.data); };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+connect();
+</script>
+</body>
+</html>
