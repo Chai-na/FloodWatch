@@ -127,5 +127,3 @@ Claude (Anthropic) helped with the dataset export script, the debugging of the s
 ## 12. Team
 - **Mame Diarra WADE:** hardware (ESP32, DHT11, RGB LED, buzzer with 2N2222 transistor and diode, push button), ESP32 firmware, Raspberry Pi 4 setup (OS image, SSH, Docker) and deployment of the stack, Grafana alert rule and Discord contact point, dataset export, measurements, README and presentation.
 - **Chaïna ABDALLAH:** Docker Compose stack, Mosquitto, Node-RED flows and rules, InfluxDB, Grafana, simulator, web app, dataset export, measurements, README and presentation.
-
-See the Git history: each member commits under her own account.
