@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="sim-test")
-client.username_pw_set("floodwatch", "floodwatch2026")
+client.username_pw_set("floodwatch", "XXXXXXX")
 client.connect("localhost", 1883, 30)
 client.loop_start()
 
